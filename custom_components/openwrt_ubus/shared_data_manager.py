@@ -303,16 +303,18 @@ class SharedUbusDataManager:
             # Get MAC to name/IP mapping (includes /etc/ethers)
             mac2name = await self._get_mac2name_mapping(dhcp_software)
 
+            # Without wireless software there is nothing to map or fetch; querying
+            # network.wireless on a router without radios only logs an error per poll.
+            if wireless_software not in ("hostapd", "iwinfo"):
+                return {}
+
             # Get interface to SSID mapping
             interface_to_ssid = await self._get_interface_to_ssid_mapping()
 
             # Get device statistics and connection info
             if wireless_software == "hostapd":
                 return await self._fetch_hostapd_data(mac2name, interface_to_ssid)
-            elif wireless_software == "iwinfo":
-                return await self._fetch_iwinfo_data(mac2name, interface_to_ssid)
-            else:
-                return {}
+            return await self._fetch_iwinfo_data(mac2name, interface_to_ssid)
         except Exception as exc:
             _LOGGER.error("Error fetching device statistics: %s", exc)
             raise UpdateFailed(f"Error fetching device statistics: {exc}")
