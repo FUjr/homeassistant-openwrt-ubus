@@ -278,6 +278,7 @@ This method creates a single entity per device that follows the device across al
 - **Dynamic Attributes**: Current AP information exposed through attributes:
   - `router`: Current access point hostname (updates dynamically)
   - `ap_device`: Current AP device identifier
+  - `ap_mac`: BSSID of the AP interface the device is connected to (when available)
   - `ap_ssid`: Current connected SSID network name
 - **No Device Hierarchy**: Devices are not linked to specific APs (no `via_device`), representing network-wide presence
 - **Best For**:

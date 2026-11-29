@@ -21,7 +21,7 @@ from homeassistant.const import (
     CONF_IP_ADDRESS,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
@@ -46,6 +46,7 @@ from .const import (
     DOMAIN,
     WIRELESS_SOFTWARES,
 )
+from .ap_info import get_ap_bssid
 from .shared_data_manager import SharedDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -219,7 +220,8 @@ async def async_setup_entry(
     )
 
     # Determine which data types the coordinator needs
-    data_types = ["device_statistics"]  # WiFi devices
+    # ap_info is needed to expose each wireless client's real AP BSSID.
+    data_types = ["device_statistics", "ap_info"]  # WiFi devices
     if enable_wired_tracker:
         data_types.append("wired_devices")  # Add wired devices if enabled
 
@@ -258,6 +260,8 @@ async def async_setup_entry(
         """Handle coordinator updates and create new entities for new devices."""
         if not coordinator.data:
             return
+
+        _register_ap_bssid_connections()
 
         # Merge device_statistics and wired_devices
         all_devices = {}
@@ -306,6 +310,31 @@ async def async_setup_entry(
         await coordinator.async_config_entry_first_refresh()
     except Exception as exc:
         _LOGGER.warning("Initial data fetch failed, will retry automatically: %s", exc)
+
+    def _register_ap_bssid_connections() -> None:
+        """Register the router's AP BSSIDs as MAC connections on its device.
+
+        Floor-map integrations resolve client-to-AP links through the device
+        registry rather than through integration-specific APIs. The device
+        registry merges new connections into an existing device, so this is
+        safe to repeat whenever AP info is refreshed.
+        """
+        ap_info = coordinator.data.get("ap_info", {}) if coordinator.data else {}
+        if not isinstance(ap_info, dict):
+            return
+        bssid_connections: set[tuple[str, str]] = set()
+        for ap_device in ap_info:
+            bssid = get_ap_bssid(ap_info, ap_device)
+            if bssid:
+                bssid_connections.add((dr.CONNECTION_NETWORK_MAC, bssid))
+        if bssid_connections:
+            dr.async_get(hass).async_get_or_create(
+                config_entry_id=entry.entry_id,
+                identifiers={(DOMAIN, entry.data[CONF_HOST])},
+                connections=bssid_connections,
+            )
+
+    _register_ap_bssid_connections()
 
     # Create device tracker entities for each detected device
     if coordinator.data:
@@ -748,6 +777,37 @@ class OpenwrtDeviceTracker(CoordinatorEntity, ScannerEntity):
         )
         return self._check_consider_home(False)
 
+    def _get_ap_info_for_host(self, host: str) -> dict[str, Any]:
+        """Return cached ``ap_info`` for the router hosting a wireless client.
+
+        Trackers with the ``uniqueid`` method can see a client on a router
+        other than their own, so look up AP info by the router host reported
+        by the coordinator that found the client.
+        """
+        if host == self._host and self.coordinator.data:
+            info = self.coordinator.data.get("ap_info")
+            if isinstance(info, dict):
+                return info
+
+        domain_data = self.hass.data.get(DOMAIN, {})
+        coordinator_sets = (
+            domain_data.get("tracker_coordinators", {}).values(),
+            domain_data.get("coordinators", []),
+        )
+        for coordinators in coordinator_sets:
+            for other in coordinators:
+                if other.data_manager.entry.data[CONF_HOST] != host:
+                    continue
+                data_types = getattr(other, "data_types", None)
+                if data_types and "ap_info" not in data_types:
+                    continue
+                if not other.data:
+                    continue
+                info = other.data.get("ap_info")
+                if isinstance(info, dict):
+                    return info
+        return {}
+
     @property
     def extra_state_attributes(self) -> dict[str, str]:
         """Return the device state attributes."""
@@ -785,10 +845,14 @@ class OpenwrtDeviceTracker(CoordinatorEntity, ScannerEntity):
             
             # Add wireless-specific attributes
             if connection_type == "wireless":
-                attributes["ap_device"] = device_data.get("ap_device", "Unknown AP")
+                ap_device = device_data.get("ap_device", "Unknown AP")
+                attributes["ap_device"] = ap_device
                 # Add SSID if available
                 if "ap_ssid" in device_data:
                     attributes["ssid"] = device_data.get("ap_ssid", "Unknown SSID")
+                bssid = get_ap_bssid(self._get_ap_info_for_host(current_router), ap_device)
+                if bssid:
+                    attributes["ap_mac"] = bssid
             else:
                 # Add wired-specific attributes
                 if "interface" in device_data:
