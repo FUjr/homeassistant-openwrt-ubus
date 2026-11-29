@@ -261,6 +261,8 @@ async def async_setup_entry(
         if not coordinator.data:
             return
 
+        _register_ap_bssid_connections()
+
         # Merge device_statistics and wired_devices
         all_devices = {}
         
@@ -309,29 +311,30 @@ async def async_setup_entry(
     except Exception as exc:
         _LOGGER.warning("Initial data fetch failed, will retry automatically: %s", exc)
 
-    # Expose the router's real AP BSSIDs as MAC connections on the router
-    # device. Floor-map integrations resolve client-to-AP links through the
-    # device registry rather than through integration-specific APIs.
-    ap_info = coordinator.data.get("ap_info", {}) if coordinator.data else {}
-    if not isinstance(ap_info, dict):
-        ap_info = {}
-    bssid_connections: set[tuple[str, str]] = set()
-    for ap_data in ap_info.values():
-        if not isinstance(ap_data, dict):
-            continue
-        bssid = ap_data.get("bssid")
-        if not isinstance(bssid, str) or not bssid:
-            continue
-        try:
-            bssid_connections.add((dr.CONNECTION_NETWORK_MAC, dr.format_mac(bssid)))
-        except (ValueError, TypeError):
-            _LOGGER.debug("Ignoring invalid BSSID in ap_info: %s", bssid)
-    if bssid_connections:
-        dr.async_get(hass).async_get_or_create(
-            config_entry_id=entry.entry_id,
-            identifiers={(DOMAIN, entry.data[CONF_HOST])},
-            connections=bssid_connections,
-        )
+    def _register_ap_bssid_connections() -> None:
+        """Register the router's AP BSSIDs as MAC connections on its device.
+
+        Floor-map integrations resolve client-to-AP links through the device
+        registry rather than through integration-specific APIs. The device
+        registry merges new connections into an existing device, so this is
+        safe to repeat whenever AP info is refreshed.
+        """
+        ap_info = coordinator.data.get("ap_info", {}) if coordinator.data else {}
+        if not isinstance(ap_info, dict):
+            return
+        bssid_connections: set[tuple[str, str]] = set()
+        for ap_device in ap_info:
+            bssid = get_ap_bssid(ap_info, ap_device)
+            if bssid:
+                bssid_connections.add((dr.CONNECTION_NETWORK_MAC, bssid))
+        if bssid_connections:
+            dr.async_get(hass).async_get_or_create(
+                config_entry_id=entry.entry_id,
+                identifiers={(DOMAIN, entry.data[CONF_HOST])},
+                connections=bssid_connections,
+            )
+
+    _register_ap_bssid_connections()
 
     # Create device tracker entities for each detected device
     if coordinator.data:
