@@ -25,6 +25,7 @@ from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
 
+from ..device_link import via_device_id, with_via_device
 from ..const import (
     DOMAIN,
     CONF_SYSTEM_SENSOR_TIMEOUT,
@@ -153,7 +154,7 @@ async def async_setup_entry(
         identifiers={(DOMAIN, f"{host}_eth")},
         name=f"{host} Network Interfaces",
         manufacturer="OpenWrt",
-        via_device=(DOMAIN, host),  # Link to main router device
+        via_device_id=via_device_id(hass, entry.entry_id, host),  # Link to main router device
     )
 
     entities = []
@@ -222,12 +223,23 @@ class NetworkInterfaceSensor(CoordinatorEntity, SensorEntity):
         self._attr_has_entity_name = True
 
         # Set device info - create a device for each network interface
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{self._host}_{device_name}")},
-            name=f"{device_name}",
-            manufacturer="OpenWrt",
-            model=self._get_device_type(),
-            via_device=(DOMAIN, f"{self._host}_eth"),  # Link to main router device
+        self._device_name = device_name
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Return device info - a device for each network interface, linked to the interfaces device."""
+        return DeviceInfo(
+            **with_via_device(
+                {
+                    "identifiers": {(DOMAIN, f"{self._host}_{self._device_name}")},
+                    "name": f"{self._device_name}",
+                    "manufacturer": "OpenWrt",
+                    "model": self._get_device_type(),
+                },
+                self.hass,
+                self.coordinator.data_manager.entry.entry_id,
+                f"{self._host}_eth",
+            )
         )
 
     def _get_device_type(self) -> str:

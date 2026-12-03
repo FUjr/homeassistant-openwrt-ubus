@@ -28,6 +28,7 @@ from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
 
+from .device_link import with_via_device
 from .const import (
     CONF_CONSIDER_HOME,
     CONF_DHCP_SOFTWARE,
@@ -580,7 +581,7 @@ class OpenwrtDeviceTracker(CoordinatorEntity, ScannerEntity):
         # For uniqueid tracking, don't set via_device since device can roam between routers
         # For combined tracking, set via_device to local AP
         if self._tracking_method == "combined" and self.ap_device != "Unknown AP":
-            device_info_dict["via_device"] = (DOMAIN, self.via_device)
+            with_via_device(device_info_dict, self.hass, self.coordinator.data_manager.entry.entry_id, self.via_device)
 
         return DeviceInfo(**device_info_dict)
 
