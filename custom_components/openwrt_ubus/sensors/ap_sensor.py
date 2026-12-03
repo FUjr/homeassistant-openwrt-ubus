@@ -28,6 +28,7 @@ from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
 
+from ..device_link import via_device_id, with_via_device
 from ..const import (
     DOMAIN,
     CONF_AP_SENSOR_TIMEOUT,
@@ -381,7 +382,7 @@ async def async_setup_entry(
         identifiers={(DOMAIN, f"{host}_ap")},
         name=f"{host} Access Points",
         manufacturer="OpenWrt",
-        via_device=(DOMAIN, host),  # Link to main router device
+        via_device_id=via_device_id(hass, entry.entry_id, host),  # Link to main router device
     )
 
     # Add the single "Total Wireless Clients" sensor on the hub device
@@ -455,11 +456,17 @@ class ApSensor(CoordinatorEntity, SensorEntity):
 
         # Create a device for each AP interface
         return DeviceInfo(
-            identifiers={(DOMAIN, f"{self._host}_ap_{self.ap_device}")},
-            name=device_name,
-            manufacturer="OpenWrt",
-            model="Access Point",
-            via_device=(DOMAIN, f"{self._host}_ap"),
+            **with_via_device(
+                {
+                    "identifiers": {(DOMAIN, f"{self._host}_ap_{self.ap_device}")},
+                    "name": device_name,
+                    "manufacturer": "OpenWrt",
+                    "model": "Access Point",
+                },
+                self.hass,
+                self.coordinator.data_manager.entry.entry_id,
+                f"{self._host}_ap",
+            )
         )
 
     @property
