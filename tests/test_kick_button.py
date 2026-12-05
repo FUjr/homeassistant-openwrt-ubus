@@ -20,6 +20,7 @@ def _coordinator(host: str, *, connected: bool, hostapd: bool = True, ap_device:
     data_manager = SimpleNamespace(
         entry=SimpleNamespace(data={"host": host}, entry_id=f"entry_{host}"),
         get_ubus_connection_async=AsyncMock(return_value=ubus),
+        invalidate_cache=MagicMock(),
     )
     stats = {}
     if connected:
@@ -65,6 +66,9 @@ async def test_button_kicks_on_the_router_the_device_roamed_to(hass) -> None:
     assert router_b.ubus.kick_device.await_args.kwargs["hostapd_interface"] == "hostapd.phy1-ap0"
     router_a.ubus.kick_device.assert_not_awaited()
     router_b.async_request_refresh.assert_awaited_once()
+    # The cached client list is dropped first, so the refresh sees the kick.
+    invalidated = {c.args[0] for c in router_b.data_manager.invalidate_cache.call_args_list}
+    assert "device_statistics" in invalidated
 
 
 async def test_button_kicks_on_its_own_router(hass) -> None:

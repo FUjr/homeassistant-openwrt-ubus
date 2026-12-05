@@ -602,7 +602,11 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
                 ap_ssid,
             )
 
-            # Refresh data to update device status
+            # Refresh data to update device status. The client list is cached
+            # for up to sta_timeout; without dropping it the refresh returns the
+            # list from before the kick and the button stays available.
+            for data_type in ("device_statistics", "hostapd_clients", "iwinfo_stations"):
+                device_coordinator.data_manager.invalidate_cache(data_type)
             await device_coordinator.async_request_refresh()
 
         except Exception as exc:
