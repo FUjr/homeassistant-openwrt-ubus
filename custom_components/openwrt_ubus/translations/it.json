@@ -165,6 +165,9 @@
       "board_kernel": {
         "name": "Versione Kernel"
       },
+      "board_release": {
+        "name": "Versione OpenWrt"
+      },
       "board_hostname": {
         "name": "Nome Host"
       },

@@ -191,6 +191,9 @@
       "board_kernel": {
         "name": "内核版本"
       },
+      "board_release": {
+        "name": "OpenWrt 版本"
+      },
       "board_hostname": {
         "name": "主机名"
       },
