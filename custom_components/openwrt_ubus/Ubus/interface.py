@@ -55,6 +55,19 @@ class RPCError(RuntimeError):
     pass
 
 
+class SessionAccessDenied(PermissionError):
+    """rpcd refused a call with "Access denied" (-32002).
+
+    rpcd answers this both for a call the ACL does not allow and for a session
+    it no longer knows, for example after rpcd was restarted.
+    """
+
+
+# A refused call triggers at most one new login per interval, so a call the ACL
+# really forbids does not log in again on every poll.
+RELOGIN_MIN_INTERVAL = 60
+
+
 class Ubus:
     """Interacts with the OpenWrt ubus API."""
 
@@ -82,6 +95,7 @@ class Ubus:
         self.session_expire = 0
         self._session_created_internally = False
         self._connect_lock = asyncio.Lock()
+        self._last_relogin = -RELOGIN_MIN_INTERVAL
 
     def set_session(self, session):
         """Set the aiohttp session to use."""
@@ -120,12 +134,38 @@ class Ubus:
     ) -> dict | list | None:
         """Perform API call."""
         await self._ensure_session_is_valid()
+        try:
+            return await self._api_call(rpc_method, subsystem, method, params)
+        except SessionAccessDenied:
+            if not await self._relogin_after_access_denied():
+                raise
         return await self._api_call(rpc_method, subsystem, method, params)
 
     async def batch_call(self, rpcs: list[PreparedCall]) -> list[tuple[str, dict | list | None | Exception]] | None:
         """Execute multiple API calls in a single batch request."""
         await self._ensure_session_is_valid()
-        return await self._batch_call(rpcs)
+        results = await self._batch_call(list(rpcs))
+        if results and any(isinstance(result, SessionAccessDenied) for _, result in results):
+            if await self._relogin_after_access_denied():
+                results = await self._batch_call(list(rpcs))
+        return results
+
+    async def _relogin_after_access_denied(self) -> bool:
+        """Log in again after rpcd refused a call, at most once per interval.
+
+        rpcd forgets all sessions when it is restarted (for example after a
+        change to its ACL files or a firmware update). The session still looks
+        valid until its expiry time, so every call fails with "Access denied"
+        until then. Returns True when a new session was created and the call
+        should be repeated.
+        """
+        now = time.monotonic()
+        if now - self._last_relogin < RELOGIN_MIN_INTERVAL:
+            return False
+        self._last_relogin = now
+        async with self._connect_lock:
+            _LOGGER.info("rpcd refused a call with the current session; logging in again")
+            return await self.connect() is not None
 
     async def _batch_call(self, rpcs: list[PreparedCall]) -> list[tuple[str, dict | list | None | Exception]] | None:
         self._ensure_session()
@@ -222,7 +262,7 @@ class Ubus:
                             self.session_id,
                         )
                         _append_result(
-                            PermissionError(
+                            SessionAccessDenied(
                                 f"Permission denied for {subsystem}.{method}: {error_message} (code: {error_code})"
                             )
                         )
