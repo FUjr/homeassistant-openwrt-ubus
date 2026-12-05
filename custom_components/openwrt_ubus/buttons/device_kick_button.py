@@ -230,6 +230,18 @@ async def async_setup_entry(
             # Get SSID for user-friendly naming
             ap_ssid = device_info.get("ap_ssid", ap_device)
 
+            # With uniqueid tracking one button per device serves every router.
+            # Another router may already have added it in this run; adding it a
+            # second time only makes Home Assistant log a duplicate unique ID.
+            live_kick_buttons = hass.data[DOMAIN].setdefault("live_kick_buttons", {})
+            if (
+                tracking_method == "uniqueid"
+                and button_id not in button_entities
+                and live_kick_buttons.get(button_id, entry.entry_id) != entry.entry_id
+            ):
+                created_buttons.add(button_id)
+                continue
+
             # Create or update button entity for tracking
             if button_id not in button_entities:
                 # Create button object for tracking (HA will handle duplicates via unique_id)
@@ -252,6 +264,8 @@ async def async_setup_entry(
 
                 # Add to button_entities for tracking and updates
                 button_entities[button_id] = kick_button
+                if tracking_method == "uniqueid":
+                    live_kick_buttons[button_id] = entry.entry_id
 
                 # Always add to new_buttons - HA will handle existing entities via unique_id
                 new_buttons.append(kick_button)
@@ -331,43 +345,43 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
 
         self._attr_unique_id = f"{DOMAIN}_{unique_id}_kick"
 
-    def _get_device_info(self) -> dict:
-        """Get current device info from coordinator data.
+    def _find_device(self) -> tuple[dict, SharedDataUpdateCoordinator]:
+        """Find where the device is connected now, and the coordinator of that router.
 
-        For uniqueid tracking method, searches across all routers to find where device is currently connected.
+        For the uniqueid tracking method a device keeps one button while it roams
+        between routers, so it is searched on every router. The returned
+        coordinator is the one of the router the device is connected to, which is
+        where it must be kicked; when it is connected nowhere it is the button's
+        own coordinator.
         """
-        # First try local coordinator
-        device_statistics = self.coordinator.data.get("device_statistics", {})
+        device_statistics = (self.coordinator.data or {}).get("device_statistics", {})
         device_data = device_statistics.get(self._device_mac, {})
-
         if device_data and device_data.get("connected"):
-            return device_data
+            return device_data, self.coordinator
 
-        # If using uniqueid tracking and device not found locally, search other routers
-        if self._tracking_method == "uniqueid" and hasattr(self, "hass"):
-            # Get all tracker coordinators
-            tracker_coordinators_key = "tracker_coordinators"
-            all_coordinators = self.hass.data.get(DOMAIN, {}).get(tracker_coordinators_key, {})
-
-            for entry_id, other_coordinator in all_coordinators.items():
-                # Skip current coordinator
-                if other_coordinator == self.coordinator:
+        if self._tracking_method == "uniqueid" and getattr(self, "hass", None) is not None:
+            # The kick button coordinators, not "tracker_coordinators": the device
+            # tracker platform puts its own coordinators there, which carry no
+            # hostapd_available, so a device found through them looked unkickable.
+            all_coordinators = self.hass.data.get(DOMAIN, {}).get("device_kick_coordinators", {})
+            for other_coordinator in all_coordinators.values():
+                if other_coordinator is self.coordinator or not other_coordinator.data:
                     continue
-
-                # Check if coordinator has data
-                if not other_coordinator.data:
-                    continue
-
-                # Look for device in this coordinator's data
                 other_stats = other_coordinator.data.get("device_statistics", {})
                 device_data = other_stats.get(self._device_mac, {})
-
                 if device_data and device_data.get("connected"):
-                    # Found on another router
-                    return device_data
+                    return device_data, other_coordinator
 
-        # Return empty dict if not found anywhere
-        return {}
+        return {}, self.coordinator
+
+    def _get_device_info(self) -> dict:
+        """Get current device info from the router the device is connected to."""
+        return self._find_device()[0]
+
+    @staticmethod
+    def _host_of(coordinator: SharedDataUpdateCoordinator) -> str:
+        """Return the router host a coordinator belongs to."""
+        return coordinator.data_manager.entry.data["host"]
 
     @property
     def suggested_object_id(self) -> str:
@@ -442,14 +456,15 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
             _LOGGER.debug("Button %s: Coordinator not available", self._attr_unique_id)
             current_state = False
         else:
-            # Check if hostapd is available
-            hostapd_available = self.coordinator.data.get("hostapd_available", False)
+            # Check hostapd on the router the device is connected to
+            device_info, device_coordinator = self._find_device()
+            device_host = self._host_of(device_coordinator)
+            hostapd_available = (device_coordinator.data or {}).get("hostapd_available", False)
             if not hostapd_available:
                 _LOGGER.debug("Button %s: Hostapd not available", self._attr_unique_id)
                 current_state = False
             else:
                 # Check if device is still connected
-                device_info = self._get_device_info()
                 is_connected = device_info.get("connected", False)
                 current_ap_device = device_info.get("ap_device")
                 current_ssid = device_info.get("ap_ssid", "Unknown")
@@ -470,10 +485,10 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
                     current_state = False
                 else:
                     # Track AP changes using router host + interface + SSID
-                    current_ap_info = (self._host, current_ap_device, current_ssid)
+                    current_ap_info = (device_host, current_ap_device, current_ssid)
                     _LOGGER.debug(
                         "Current_ap_info: %s %s %s",
-                        self._host,
+                        device_host,
                         current_ap_device,
                         current_ssid,
                     )
@@ -487,7 +502,7 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
                             prev_host,
                             prev_device,
                             prev_ssid,
-                            self._host,
+                            device_host,
                             current_ap_device,
                             current_ssid,
                         )
@@ -497,7 +512,7 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
                         "Button %s: Available - device %s connected on %s/%s (%s)",
                         self._attr_unique_id,
                         self._device_mac,
-                        self._host,
+                        device_host,
                         current_ap_device,
                         current_ssid,
                     )
@@ -529,7 +544,7 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return extra state attributes."""
-        device_info = self._get_device_info()
+        device_info, device_coordinator = self._find_device()
         ap_device = device_info.get("ap_device", "Unknown AP")
         ap_ssid = device_info.get("ap_ssid", "Unknown Network")
         hostname = device_info.get("hostname", self._initial_device_name)
@@ -537,7 +552,7 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
         return {
             "device_mac": self._device_mac,
             "device_name": hostname,
-            "router": self._host,
+            "router": self._host_of(device_coordinator),
             "ap_device": ap_device,
             "ap_ssid": ap_ssid,
             "hostapd_interface": ap_device if ap_device.startswith("hostapd.") else f"hostapd.{ap_device}",
@@ -546,8 +561,9 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
     async def async_press(self) -> None:
         """Press the button to kick the device."""
         try:
-            # Get current device info
-            device_info = self._get_device_info()
+            # Get current device info and the router it is connected to
+            device_info, device_coordinator = self._find_device()
+            device_host = self._host_of(device_coordinator)
             ap_device = device_info.get("ap_device")
             ap_ssid = device_info.get("ap_ssid", ap_device)
             hostname = device_info.get("hostname", self._initial_device_name)
@@ -561,13 +577,13 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
                 "Kicking device %s (%s) from %s/%s (%s)",
                 hostname,
                 self._device_mac,
-                self._host,
+                device_host,
                 ap_device,
                 ap_ssid,
             )
 
-            # Get the ubus client
-            ubus = await self.coordinator.data_manager.get_ubus_connection_async()
+            # Get the ubus client of the router the device is connected to
+            ubus = await device_coordinator.data_manager.get_ubus_connection_async()
 
             # Kick the device
             await ubus.kick_device(
@@ -580,12 +596,12 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
             _LOGGER.info(
                 "Successfully kicked device %s from %s (%s)",
                 self._device_mac,
-                self._host,
+                device_host,
                 ap_ssid,
             )
 
             # Refresh data to update device status
-            await self.coordinator.async_request_refresh()
+            await device_coordinator.async_request_refresh()
 
         except Exception as exc:
             device_info = self._get_device_info()
