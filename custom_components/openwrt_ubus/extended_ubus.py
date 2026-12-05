@@ -712,6 +712,7 @@ class ExtendedUbus(Ubus):
             except (IndexError, KeyError) as exc:
                 _LOGGER.debug("Error parsing AP info for %s: %s", ap_device, exc)
 
+        _complete_ap_info(ap_info_data, [r for _, r in results if isinstance(r, dict)])
         return ap_info_data
 
     # RC (service control) specific methods
@@ -1058,3 +1059,35 @@ class ExtendedUbus(Ubus):
                 continue
 
         return neighbors
+
+
+# Values iwinfo reports per radio. When an access point shares its radio with a
+# client interface (a wireless backhaul), some drivers report them only on the
+# client interface; the access point then shows channel 0 and no HT mode.
+_RADIO_KEYS = ("channel", "frequency", "htmode", "center_chan1", "center_chan2")
+_NO_HT = (None, "", "NOHT")
+
+
+def _complete_ap_info(ap_info_data: dict, raw_results: list[dict]) -> None:
+    """Fill gaps in the AP info that the driver leaves.
+
+    - A noise of 0 dBm means the driver does not measure it (mt7603e): None.
+    - An AP without a channel or HT mode takes channel, frequency and HT mode
+      from another interface on the same radio that reports both.
+    """
+    radios: dict[str, dict] = {}
+    for info in raw_results:
+        phy = info.get("phy")
+        if phy and info.get("channel") and info.get("htmode") not in _NO_HT and phy not in radios:
+            radios[phy] = info
+    for info in ap_info_data.values():
+        if info.get("noise") == 0:
+            info["noise"] = None
+        if not info.get("channel") or info.get("htmode") in _NO_HT:
+            # One radio has one channel and one width: an interface on the same
+            # phy that reports them is right for this one too.
+            sibling = radios.get(info.get("phy"))
+            if sibling and sibling is not info:
+                for key in _RADIO_KEYS:
+                    if sibling.get(key) is not None:
+                        info[key] = sibling[key]
