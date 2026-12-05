@@ -34,7 +34,7 @@ def _coordinator(host: str, *, connected: bool, hostapd: bool = True, ap_device:
 
 
 def _button(hass, own, others=()):
-    hass.data.setdefault(DOMAIN, {})["tracker_coordinators"] = {
+    hass.data.setdefault(DOMAIN, {})["device_kick_coordinators"] = {
         c.data_manager.entry.entry_id: c for c in (own, *others)
     }
     button = DeviceKickButton(
@@ -136,3 +136,21 @@ async def test_second_router_does_not_add_a_duplicate_button(hass, monkeypatch) 
     assert len(added["a.home"]) == 1
     assert added["b.home"] == []
     assert hass.data[DOMAIN]["live_kick_buttons"] == {MAC.replace(":", "_"): "entry_a.home"}
+
+
+async def test_device_tracker_coordinators_are_not_used_for_the_lookup(hass) -> None:
+    """The device tracker's coordinator of a router carries no hostapd_available.
+
+    The device tracker platform registers it under the same entry in
+    "tracker_coordinators"; finding the device through it made the button
+    unavailable although the device was connected and hostapd was reachable.
+    """
+    router_a = _coordinator("a.home", connected=False)
+    router_b = _coordinator("b.home", connected=True, ap_device="phy1-ap0")
+    button = _button(hass, router_a, [router_b])
+    tracker_b = _coordinator("b.home", connected=True, ap_device="phy1-ap0")
+    del tracker_b.data["hostapd_available"]
+    hass.data[DOMAIN]["tracker_coordinators"] = {"entry_b.home": tracker_b}
+
+    assert button.available is True
+    assert button.extra_state_attributes["router"] == "b.home"

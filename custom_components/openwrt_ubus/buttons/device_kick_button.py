@@ -360,7 +360,10 @@ class DeviceKickButton(CoordinatorEntity[SharedDataUpdateCoordinator], ButtonEnt
             return device_data, self.coordinator
 
         if self._tracking_method == "uniqueid" and getattr(self, "hass", None) is not None:
-            all_coordinators = self.hass.data.get(DOMAIN, {}).get("tracker_coordinators", {})
+            # The kick button coordinators, not "tracker_coordinators": the device
+            # tracker platform puts its own coordinators there, which carry no
+            # hostapd_available, so a device found through them looked unkickable.
+            all_coordinators = self.hass.data.get(DOMAIN, {}).get("device_kick_coordinators", {})
             for other_coordinator in all_coordinators.values():
                 if other_coordinator is self.coordinator or not other_coordinator.data:
                     continue
