@@ -304,7 +304,9 @@ async def async_setup_entry(
             )
             for button_id in disconnected_devices:
                 created_buttons.discard(button_id)
-                button_entities.pop(button_id, None)
+                # Keep the entity in button_entities: it stays in Home Assistant
+                # (unavailable) while the device is away, and adding it again
+                # when the device comes back is a duplicate unique ID.
 
     # Initial setup
     await coordinator.async_config_entry_first_refresh()

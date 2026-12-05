@@ -154,3 +154,45 @@ async def test_device_tracker_coordinators_are_not_used_for_the_lookup(hass) -> 
 
     assert button.available is True
     assert button.extra_state_attributes["router"] == "b.home"
+
+
+async def test_device_that_comes_back_does_not_add_a_second_button(hass, monkeypatch) -> None:
+    """A device that leaves a router and comes back keeps its one button.
+
+    The button entity stays in Home Assistant while the device is away; adding
+    it again made Home Assistant log a duplicate unique ID and ignore it.
+    """
+    from custom_components.openwrt_ubus.buttons import device_kick_button as module
+
+    async def _no_migration(*_args):
+        return None
+
+    monkeypatch.setattr(module, "_migrate_kick_button_unique_ids", _no_migration)
+    present = {MAC: {"connected": True, "ap_device": "phy0-ap0", "hostname": "boiler"}}
+    coordinators = []
+
+    def _fake_coordinator(_hass, data_manager, _types, _name, _interval):
+        coordinator = MagicMock()
+        coordinator.data = {"device_statistics": dict(present), "hostapd_available": True}
+        coordinator.data_manager = data_manager
+        coordinator.async_config_entry_first_refresh = AsyncMock()
+        coordinators.append(coordinator)
+        return coordinator
+
+    monkeypatch.setattr(module, "SharedDataUpdateCoordinator", _fake_coordinator)
+
+    for tracking_method in ("uniqueid", "combined"):
+        hass.data.pop(DOMAIN, None)
+        added: list = []
+        entry = SimpleNamespace(entry_id="entry_a.home", data={"host": "a.home", "tracking_method": tracking_method})
+        hass.data.setdefault(DOMAIN, {})[f"data_manager_{entry.entry_id}"] = SimpleNamespace(entry=entry)
+        await module.async_setup_entry(hass, entry, added.extend)
+        coordinator = coordinators[-1]
+        listener = coordinator.async_add_listener.call_args.args[0]
+
+        coordinator.data = {"device_statistics": {}, "hostapd_available": True}  # roamed away
+        listener()
+        coordinator.data = {"device_statistics": dict(present), "hostapd_available": True}  # back again
+        listener()
+
+        assert len(added) == 1, tracking_method
