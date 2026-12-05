@@ -187,6 +187,11 @@ SENSOR_DESCRIPTIONS = [
         entity_category=None,
     ),
     SensorEntityDescription(
+        key="board_release",
+        name="OpenWrt Version",
+        icon="mdi:package-variant-closed",
+    ),
+    SensorEntityDescription(
         key="board_system",
         name="System",
         icon="mdi:chip",
@@ -277,6 +282,14 @@ async def async_setup_entry(
     return coordinator
 
 
+def _release_version(board_info: dict) -> str | None:
+    """The OpenWrt version from `system board` (release.version, e.g. "25.12.6")."""
+    release = board_info.get("release") if isinstance(board_info, dict) else None
+    if isinstance(release, dict) and release.get("version"):
+        return str(release["version"])
+    return None
+
+
 class SystemInfoCoordinator(DataUpdateCoordinator):
     """Class to manage fetching system information from the router."""
 
@@ -343,7 +356,9 @@ class SystemInfoSensor(CoordinatorEntity, SensorEntity):
                 self.coordinator.data_manager.entry.data.get(CONF_USE_HTTPS, DEFAULT_USE_HTTPS),
                 self.coordinator.data_manager.entry.data.get(CONF_PORT),
             ),
-            sw_version=board_system,  # Use system info as software version
+            # The OpenWrt release; the processor ("system") only when the board does not report one
+            sw_version=_release_version(self.coordinator.data.get("system_board", {}) if self.coordinator.data else {})
+            or board_system,
         )
 
     @property
@@ -412,6 +427,8 @@ class SystemInfoSensor(CoordinatorEntity, SensorEntity):
                 return round(swap.get("total", 0) / (1024 * 1024), 1) if "total" in swap else None
             elif key == "swap_free":
                 return round(swap.get("free", 0) / (1024 * 1024), 1) if "free" in swap else None
+        elif key == "board_release":
+            return _release_version(board_info)
         elif key.startswith("board_"):
             board_key = key.replace("board_", "")
             return board_info.get(board_key)
@@ -447,6 +464,12 @@ class SystemInfoSensor(CoordinatorEntity, SensorEntity):
             "router_host": self._host,
             "last_update": self.coordinator.last_update_success,
         }
+
+        if self.entity_description.key == "board_release" and self.coordinator.data:
+            release = self.coordinator.data.get("system_board", {}).get("release") or {}
+            for name in ("distribution", "revision", "target", "description"):
+                if release.get(name):
+                    attributes[name] = release[name]
 
         # Add raw system info for debugging if available
         if self.coordinator.data:
