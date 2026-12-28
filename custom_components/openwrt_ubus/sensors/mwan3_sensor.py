@@ -24,6 +24,7 @@ from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
 
+from ..device_link import via_device_id
 from ..const import (
     DOMAIN,
     CONF_USE_HTTPS,
@@ -318,7 +319,7 @@ async def async_setup_entry(
         identifiers={(DOMAIN, f"{host}_mwan3")},
         name=f"{host} MWAN3 Interfaces and Policies",
         manufacturer="OpenWrt",
-        via_device=(DOMAIN, host),  # Link to main router device
+        via_device_id=via_device_id(hass, entry.entry_id, host),  # Link to main router device
     )
 
     # Create initial entities for existing interfaces and policies
@@ -407,7 +408,7 @@ class MWAN3InterfaceSensor(CoordinatorEntity, SensorEntity):
                 self.coordinator.data_manager.entry.data.get(CONF_USE_HTTPS, DEFAULT_USE_HTTPS),
                 self.coordinator.data_manager.entry.data.get(CONF_PORT),
             ),
-            via_device=(DOMAIN, f"{self._host}_mwan3"),
+            via_device_id=via_device_id(self.hass, self.coordinator.data_manager.entry.entry_id, f"{self._host}_mwan3"),
         )
 
     @property
@@ -563,7 +564,7 @@ class MWAN3PolicySensor(CoordinatorEntity, SensorEntity):
                 self.coordinator.data_manager.entry.data.get(CONF_USE_HTTPS, DEFAULT_USE_HTTPS),
                 self.coordinator.data_manager.entry.data.get(CONF_PORT),
             ),
-            via_device=(DOMAIN, f"{self._host}_mwan3"),
+            via_device_id=via_device_id(self.hass, self.coordinator.data_manager.entry.entry_id, f"{self._host}_mwan3"),
         )
 
     @property
