@@ -3,7 +3,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "openwrt_ubus"
-PLATFORMS = [Platform.DEVICE_TRACKER, Platform.SENSOR, Platform.SWITCH, Platform.BUTTON]
+PLATFORMS = [Platform.DEVICE_TRACKER, Platform.SENSOR, Platform.SWITCH, Platform.BUTTON, Platform.UPDATE]
 
 # Configuration constants
 CONF_USE_HTTPS = "use_https"
@@ -30,6 +30,7 @@ CONF_ENABLE_NLBWMON_SENSORS = "enable_nlbwmon_sensors"
 
 CONF_ENABLE_DEVICE_KICK_BUTTONS = "enable_device_kick_buttons"
 CONF_ENABLE_REBOOT_BUTTON = "enable_reboot_button"
+CONF_ENABLE_FIRMWARE_UPDATE = "enable_firmware_update"
 CONF_SELECTED_SERVICES = "selected_services"
 
 # Wired device tracker configuration
@@ -69,6 +70,7 @@ DEFAULT_ENABLE_NLBWMON_SENSORS = False
 
 DEFAULT_ENABLE_DEVICE_KICK_BUTTONS = False
 DEFAULT_ENABLE_REBOOT_BUTTON = True
+DEFAULT_ENABLE_FIRMWARE_UPDATE = True
 DEFAULT_SELECTED_SERVICES = []
 DEFAULT_SYSTEM_SENSOR_TIMEOUT = 30
 DEFAULT_QMODEM_SENSOR_TIMEOUT = 120

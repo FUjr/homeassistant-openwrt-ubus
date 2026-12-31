@@ -22,6 +22,7 @@
         "description": "选择要为 {host} 启用的传感器类型",
         "data": {
           "enable_system_sensors": "启用系统传感器",
+          "enable_firmware_update": "显示 OpenWrt 新版本（需要启用系统传感器）",
           "enable_qmodem_sensors": "启用调制解调器传感器",
           "enable_sta_sensors": "启用站点（WiFi设备）传感器",
           "enable_ap_sensors": "启用接入点传感器",
@@ -76,6 +77,7 @@
           "wireless_software": "无线软件",
           "dhcp_software": "DHCP 软件",
           "enable_system_sensors": "启用系统传感器",
+          "enable_firmware_update": "显示 OpenWrt 新版本（需要启用系统传感器）",
           "enable_qmodem_sensors": "启用调制解调器传感器",
           "enable_sta_sensors": "启用站点（WiFi设备）传感器",
           "enable_ap_sensors": "启用接入点传感器",
@@ -105,6 +107,7 @@
           "wireless_software": "用于获取无线信息的软件（iwinfo 或 hostapd）",
           "dhcp_software": "用于获取 DHCP 租约信息的软件",
           "enable_system_sensors": "监控路由器系统信息（运行时间、内存、负载）",
+          "enable_firmware_update": "每天两次检查 downloads.openwrt.org，有新的 OpenWrt 版本时通过更新实体显示",
           "enable_qmodem_sensors": "监控蜂窝调制解调器信息（如果可用）",
           "enable_sta_sensors": "监控已连接的 WiFi 设备及其统计信息",
           "enable_ap_sensors": "监控接入点接口信息（WiFi 网络详情）",
@@ -127,6 +130,7 @@
         "description": "配置 {host} 的传感器类型和软件设置",
         "data": {
           "enable_system_sensors": "启用系统传感器",
+          "enable_firmware_update": "显示 OpenWrt 新版本（需要启用系统传感器）",
           "enable_qmodem_sensors": "启用调制解调器传感器",
           "enable_sta_sensors": "启用站点（WiFi设备）传感器",
           "enable_ap_sensors": "启用接入点传感器",

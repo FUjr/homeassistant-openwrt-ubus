@@ -23,6 +23,7 @@
         "description": "Choose which sensor types to enable for {host}",
         "data": {
           "enable_system_sensors": "Enable System Sensors",
+          "enable_firmware_update": "Show New OpenWrt Releases (requires System Sensors)",
           "enable_qmodem_sensors": "Enable QModem Sensors",
           "enable_sta_sensors": "Enable Station (WiFi Device) Sensors (requires iwinfo)",
           "enable_ap_sensors": "Enable Access Point Sensors",
@@ -94,6 +95,7 @@
           "wireless_software": "Wireless Software",
           "dhcp_software": "DHCP Software",
           "enable_system_sensors": "Enable System Sensors",
+          "enable_firmware_update": "Show New OpenWrt Releases (requires System Sensors)",
           "enable_qmodem_sensors": "Enable QModem Sensors",
           "enable_sta_sensors": "Enable Station (WiFi Device) Sensors (requires iwinfo)",
           "select_all_sta": "Track all connected stations (no filter)",
@@ -126,6 +128,7 @@
           "wireless_software": "Software used to get wireless information (iwinfo or hostapd)",
           "dhcp_software": "Software used to get DHCP lease information",
           "enable_system_sensors": "Monitor router system information (uptime, memory, load)",
+          "enable_firmware_update": "Check downloads.openwrt.org twice a day and show an update entity when a new OpenWrt release is available",
           "enable_qmodem_sensors": "Monitor cellular modem information (if available)",
           "enable_sta_sensors": "Monitor connected WiFi devices and their statistics (requires iwinfo)",
           "select_all_sta": "When enabled, sensors will be created for ALL connected devices without filtering",
