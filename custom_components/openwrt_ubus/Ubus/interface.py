@@ -89,11 +89,15 @@ class Ubus:
 
     async def logout(self):
         """Clear the current session ID."""
-        await self._api_call(
-            API_RPC_CALL,
-            API_SUBSYS_SESSION,
-            API_SESSION_METHOD_DESTROY,
-        )
+        try:
+            await self._api_call(
+                API_RPC_CALL,
+                API_SUBSYS_SESSION,
+                API_SESSION_METHOD_DESTROY,
+            )
+        except Exception as exc:
+            # Best-effort cleanup; the ACL may not allow session.destroy
+            _LOGGER.debug("Failed to destroy ubus session: %s", exc)
         self.session_id = None
         self.session_expire = 0
 
