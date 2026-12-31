@@ -57,6 +57,7 @@ Monitor and control OpenWrt system resources and services:
 - **🎛️ Service Control**: Start, stop, enable, disable, and restart system services managed by procd
 - **🔧 Service Monitoring**: Real-time status monitoring of critical services like dnsmasq, dropbear, firewall, network, uhttpd, wpad
 - **📈 Performance Tracking**: Continuous monitoring of system health metrics and resource utilization
+- **⬆️ Firmware Updates**: An update entity shows when a new OpenWrt release is available for the installed series (checks downloads.openwrt.org twice a day, display only, can be disabled)
 
 ### 5️⃣ QModem Management
 Monitor 4G/5G cellular modem information managed by QModem:

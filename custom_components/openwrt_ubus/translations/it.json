@@ -23,6 +23,7 @@
         "description": "Scegli quali tipi di sensori abilitare per {host}",
         "data": {
           "enable_system_sensors": "Abilita Sensori di Sistema",
+          "enable_firmware_update": "Mostra le nuove versioni di OpenWrt (richiede i sensori di sistema)",
           "enable_qmodem_sensors": "Abilita Sensori QModem",
           "enable_sta_sensors": "Abilita Sensori Dispositivi WiFi",
           "enable_ap_sensors": "Abilita Sensori Access Point",
@@ -85,6 +86,7 @@
           "wireless_software": "Software Wireless",
           "dhcp_software": "Software DHCP",
           "enable_system_sensors": "Abilita Sensori di Sistema",
+          "enable_firmware_update": "Mostra le nuove versioni di OpenWrt (richiede i sensori di sistema)",
           "enable_qmodem_sensors": "Abilita Sensori QModem",
           "enable_sta_sensors": "Abilita Sensori Dispositivi WiFi",
           "enable_ap_sensors": "Abilita Sensori Access Point",
@@ -108,6 +110,7 @@
           "wireless_software": "Software utilizzato per ottenere informazioni wireless (iwinfo o hostapd)",
           "dhcp_software": "Software utilizzato per ottenere informazioni sui lease DHCP",
           "enable_system_sensors": "Monitora le informazioni di sistema del router (uptime, memoria, carico)",
+          "enable_firmware_update": "Controlla downloads.openwrt.org due volte al giorno e mostra un'entità di aggiornamento quando è disponibile una nuova versione di OpenWrt",
           "enable_qmodem_sensors": "Monitora le informazioni del modem cellulare (se disponibile)",
           "enable_sta_sensors": "Monitora i dispositivi WiFi connessi e le loro statistiche",
           "enable_ap_sensors": "Monitora le informazioni dell'interfaccia Access Point (dettagli rete WiFi)",

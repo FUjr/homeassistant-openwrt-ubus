@@ -37,6 +37,7 @@ from .const import (
     CONF_ENABLE_QMODEM_SENSORS,
     CONF_ENABLE_STA_SENSORS,
     CONF_ENABLE_SYSTEM_SENSORS,
+    CONF_ENABLE_FIRMWARE_UPDATE,
     CONF_ENABLE_AP_SENSORS,
     CONF_ENABLE_ETH_SENSORS,
     CONF_ENABLE_MWAN3_SENSORS,
@@ -68,6 +69,7 @@ from .const import (
     DEFAULT_ENABLE_QMODEM_SENSORS,
     DEFAULT_ENABLE_STA_SENSORS,
     DEFAULT_ENABLE_SYSTEM_SENSORS,
+    DEFAULT_ENABLE_FIRMWARE_UPDATE,
     DEFAULT_ENABLE_AP_SENSORS,
     DEFAULT_ENABLE_ETH_SENSORS,
     DEFAULT_ENABLE_MWAN3_SENSORS,
@@ -122,6 +124,7 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
 STEP_SENSORS_DATA_SCHEMA = vol.Schema(
     {
         vol.Optional(CONF_ENABLE_SYSTEM_SENSORS, default=DEFAULT_ENABLE_SYSTEM_SENSORS): bool,
+        vol.Optional(CONF_ENABLE_FIRMWARE_UPDATE, default=DEFAULT_ENABLE_FIRMWARE_UPDATE): bool,
         vol.Optional(CONF_ENABLE_QMODEM_SENSORS, default=DEFAULT_ENABLE_QMODEM_SENSORS): bool,
         vol.Optional(CONF_ENABLE_STA_SENSORS, default=DEFAULT_ENABLE_STA_SENSORS): bool,
         vol.Optional(CONF_ENABLE_AP_SENSORS, default=DEFAULT_ENABLE_AP_SENSORS): bool,
@@ -668,6 +671,10 @@ class OpenwrtUbusOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_ENABLE_SYSTEM_SENSORS,
                     default=current_data.get(CONF_ENABLE_SYSTEM_SENSORS, DEFAULT_ENABLE_SYSTEM_SENSORS),
+                ): bool,
+                vol.Optional(
+                    CONF_ENABLE_FIRMWARE_UPDATE,
+                    default=current_data.get(CONF_ENABLE_FIRMWARE_UPDATE, DEFAULT_ENABLE_FIRMWARE_UPDATE),
                 ): bool,
                 vol.Optional(
                     CONF_ENABLE_QMODEM_SENSORS,
